@@ -25,7 +25,20 @@ function doPost(e) {
         respuesta = validarLogin(parametros.usuario, parametros.clave);
         break;
       case 'obtenerDatosDashboard':
-        respuesta = obtenerDatosSistema(); // <--- ¡NUEVA FUNCIÓN!
+        respuesta = obtenerDatosSistema(); 
+        break;
+      case 'guardarClienteBackend':
+        respuesta = guardarClienteBackend(parametros);
+        break;
+      case 'inactivarClienteBackend':
+        respuesta = inactivarClienteBackend(parametros);
+        break;
+      // --- NUEVAS RUTAS ---
+      case 'actualizarCampoBackend':
+        respuesta = actualizarCampoBackend(parametros);
+        break;
+      case 'moverClienteBackend':
+        respuesta = moverClienteBackend(parametros);
         break;
       default:
         throw new Error("Acción no reconocida.");
@@ -42,7 +55,8 @@ function validarLogin(usuarioIngresado, claveIngresada) {
   const hojaUsuarios = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(HOJA_USUARIOS);
   const datos = hojaUsuarios.getDataRange().getValues();
   for (let i = 1; i < datos.length; i++) {
-    if (datos[i][0] === usuarioIngresado && datos[i][1] == claveIngresada) {
+    // Usar toString() evita errores si las claves se guardaron como números en Sheets
+    if (datos[i][0].toString() === usuarioIngresado.toString() && datos[i][1].toString() === claveIngresada.toString()) {
       return { usuario: datos[i][0], rol: datos[i][2] };
     }
   }
@@ -51,16 +65,13 @@ function validarLogin(usuarioIngresado, claveIngresada) {
 
 // --- LÓGICA DE LECTURA DE BASE DE DATOS ---
 
-// --- LÓGICA DE LECTURA DE BASE DE DATOS ---
-
 function obtenerDatosSistema() {
   const libro = SpreadsheetApp.getActiveSpreadsheet();
-  const zonaHoraria = Session.getScriptTimeZone(); // Obtiene tu zona horaria para no desfasar días
+  const zonaHoraria = Session.getScriptTimeZone(); 
 
-  // Convierte cualquier hoja en un Array de Objetos JSON
   function hojaAObjetos(nombreHoja) {
     const hoja = libro.getSheetByName(nombreHoja);
-    const datos = hoja.getDataRange().getValues(); // getValues trae fechas como Objetos reales
+    const datos = hoja.getDataRange().getValues(); 
     if (datos.length <= 1) return [];
     
     const llaves = datos[0];
@@ -70,12 +81,9 @@ function obtenerDatosSistema() {
       let obj = {};
       for (let j = 0; j < llaves.length; j++) { 
         let valor = datos[i][j];
-        
-        // Magia aquí: Si detecta que es una fecha, la fuerza al formato YYYY-MM-DD
         if (valor instanceof Date) {
           valor = Utilities.formatDate(valor, zonaHoraria, "yyyy-MM-dd");
         }
-        
         obj[llaves[j]] = valor; 
       }
       resultado.push(obj);
@@ -87,7 +95,6 @@ function obtenerDatosSistema() {
   const clientes = hojaAObjetos(HOJA_CLIENTES);
   const asignaciones = hojaAObjetos(HOJA_ASIGNACIONES);
 
-  // Armamos la estructura final cruzando las tablas
   const cuentasEstructuradas = cuentas.map(cuenta => {
     const asigCuenta = asignaciones.filter(a => a.ID_Cuenta === cuenta.ID_Cuenta && a.Estado_Asignacion === 'Activo');
 
@@ -125,36 +132,31 @@ function cruzarCliente(asignacion, clientes) {
 }
 
 // ==========================================
-// FUNCIONES DE ESCRITURA Y VALIDACIÓN (NUEVO)
+// FUNCIONES DE ESCRITURA Y VALIDACIÓN
 // ==========================================
 
-// Utilidad: Genera un ID automático leyendo la última fila (Ej. CLI-005)
 function generarIDAutomático(nombreHoja, prefijo) {
   const hoja = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nombreHoja);
   const ultimaFila = hoja.getLastRow();
   
-  if (ultimaFila <= 1) return prefijo + '-001'; // Si está vacía
+  if (ultimaFila <= 1) return prefijo + '-001'; 
   
-  const ultimoID = hoja.getRange(ultimaFila, 1).getValue(); // Lee la columna A
+  const ultimoID = hoja.getRange(ultimaFila, 1).getValue(); 
   if (!ultimoID || !ultimoID.toString().includes('-')) return prefijo + '-001';
   
   const numero = parseInt(ultimoID.split('-')[1], 10) + 1;
   return prefijo + '-' + numero.toString().padStart(3, '0');
 }
 
-// Función maestra para guardar un cliente nuevo
 function guardarClienteBackend(datos) {
-  // datos espera: { id_cuenta, tipo_cupo, nombre, telefono, fecha_corte }
   const libro = SpreadsheetApp.getActiveSpreadsheet();
   const hojaAsignaciones = libro.getSheetByName(HOJA_ASIGNACIONES);
   const hojaClientes = libro.getSheetByName(HOJA_CLIENTES);
 
-  // 1. Validar que no se exceda el límite (5 regulares o 2 preferenciales)
   const asigData = hojaAsignaciones.getDataRange().getValues();
   let cuposOcupados = 0;
   
   for (let i = 1; i < asigData.length; i++) {
-    // Índices: 2 = ID_Cuenta, 3 = Tipo_Cupo, 5 = Estado_Asignacion
     if (asigData[i][2] === datos.id_cuenta && asigData[i][3] === datos.tipo_cupo && asigData[i][5] === 'Activo') {
       cuposOcupados++;
     }
@@ -165,32 +167,73 @@ function guardarClienteBackend(datos) {
     throw new Error(`Límite alcanzado: Ya tienes ${limiteMaximo} clientes ${datos.tipo_cupo}s en este correo.`);
   }
 
-  // 2. Insertar el nuevo Cliente
   const nuevoIdCliente = generarIDAutomático(HOJA_CLIENTES, 'CLI');
   hojaClientes.appendRow([nuevoIdCliente, datos.nombre, datos.telefono || '']);
 
-  // 3. Insertar la nueva Asignación cruzando los datos
   const nuevoIdAsig = generarIDAutomático(HOJA_ASIGNACIONES, 'ASI');
-  // Formato: [ID_Asignacion, ID_Cliente, ID_Cuenta, Tipo_Cupo, Fecha_Corte, Estado_Asignacion]
   hojaAsignaciones.appendRow([nuevoIdAsig, nuevoIdCliente, datos.id_cuenta, datos.tipo_cupo, datos.fecha_corte, 'Activo']);
 
   return "Cliente guardado con éxito";
 }
 
-// ==========================================
-// ELIMINAR / INACTIVAR CLIENTE
-// ==========================================
 function inactivarClienteBackend(idAsignacion) {
   const hojaAsignaciones = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(HOJA_ASIGNACIONES);
   const datos = hojaAsignaciones.getDataRange().getValues();
   
-  // Recorremos buscando el ID de la asignación
   for (let i = 1; i < datos.length; i++) {
     if (datos[i][0] === idAsignacion) {
-      // La columna Estado_Asignacion es la F (índice 6 en getRange, porque getRange empieza en 1)
       hojaAsignaciones.getRange(i + 1, 6).setValue('Inactivo');
       return "Cliente inactivado con éxito. Cupo liberado.";
     }
   }
   throw new Error("No se encontró el registro del cliente en esta cuenta.");
+}
+
+// ==========================================
+// NUEVAS: EDICIÓN EN VIVO Y MOVER
+// ==========================================
+
+function actualizarCampoBackend(datos) {
+  // Espera: { tabla: 'Cuentas_Matriz', id: 'CUE-001', columnaIdx: 3, valor: 'NuevaClave' }
+  const hoja = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(datos.tabla);
+  const info = hoja.getDataRange().getValues();
+  
+  for (let i = 1; i < info.length; i++) {
+    if (info[i][0] === datos.id) {
+      hoja.getRange(i + 1, datos.columnaIdx).setValue(datos.valor);
+      return "Guardado correctamente";
+    }
+  }
+  throw new Error("No se pudo guardar el cambio.");
+}
+
+function moverClienteBackend(datos) {
+  // Espera: { id_asignacion: 'ASI-001', nueva_cuenta: 'CUE-002', sumar_dia: true }
+  const hojaAsig = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(HOJA_ASIGNACIONES);
+  const info = hojaAsig.getDataRange().getValues();
+  
+  for (let i = 1; i < info.length; i++) {
+    if (info[i][0] === datos.id_asignacion) {
+      
+      // Actualizar la cuenta en la columna C (índice 3 en Sheets)
+      hojaAsig.getRange(i + 1, 3).setValue(datos.nueva_cuenta);
+      
+      // Añadir 1 día extra si se solicitó
+      if(datos.sumar_dia) {
+        let fechaActual = info[i][4]; // Columna E (Fecha_Corte)
+        if(fechaActual instanceof Date) {
+          fechaActual.setDate(fechaActual.getDate() + 1);
+          hojaAsig.getRange(i + 1, 5).setValue(fechaActual);
+        } else {
+          let partes = fechaActual.split('-');
+          let d = new Date(partes[0], partes[1] - 1, partes[2]);
+          d.setDate(d.getDate() + 1);
+          let nvaFecha = Utilities.formatDate(d, Session.getScriptTimeZone(), "yyyy-MM-dd");
+          hojaAsig.getRange(i + 1, 5).setValue(nvaFecha);
+        }
+      }
+      return "Cliente trasladado con éxito.";
+    }
+  }
+  throw new Error("No se encontró la asignación para mover.");
 }
