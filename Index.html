@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Control | Cuentas</title>
+    
+    <style>
+        :root { --bg-dark: #121212; --bg-card: #1e1e24; --silver-light: #e0e0e0; --silver-dark: #8a8d91; --accent-silver: #c0c4c9; --alert-red: #cf6679; --success-green: #4caf50; --action-blue: #64b5f6; --warning-orange: #ff9800; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--bg-dark); color: var(--silver-light); padding: 20px; }
+
+        .vista { display: none; animation: fadeIn 0.3s ease-in-out; }
+        .vista.activa { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--silver-dark); padding-bottom: 15px; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;}
+        h1, h2 { color: var(--accent-silver); }
+        .user-info { display: flex; align-items: center; gap: 15px; }
+        .rol-badge { background-color: rgba(192, 196, 201, 0.2); border: 1px solid var(--accent-silver); padding: 3px 8px; border-radius: 12px; font-size: 0.8em; font-weight: bold; }
+
+        .btn { background-color: var(--accent-silver); color: var(--bg-dark); border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; font-weight: bold; transition: 0.3s; }
+        .btn:hover { background-color: white; }
+        .btn:disabled { background-color: var(--silver-dark); cursor: not-allowed; }
+        .btn-secundario { background-color: transparent; border: 1px solid var(--silver-dark); color: var(--silver-light); }
+        .btn-secundario:hover { background-color: rgba(255,255,255,0.1); }
+        .btn-icono { background: none; border: none; cursor: pointer; font-size: 1.1em; opacity: 0.7; transition: 0.2s; }
+        .btn-icono:hover { opacity: 1; transform: scale(1.1); }
+
+        .campo-form { margin-bottom: 15px; display: flex; flex-direction: column; gap: 5px; }
+        .campo-form input, .campo-form select { padding: 10px; background-color: var(--bg-dark); color: white; border: 1px solid var(--silver-dark); border-radius: 4px; outline: none;}
+        
+        .panel-superior { display: flex; flex-direction: column; margin-bottom: 30px; gap: 15px; }
+        .buscador-renovacion { background-color: var(--bg-card); padding: 15px; border-radius: 8px; border: 1px solid var(--silver-dark); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .buscador-renovacion input[type="text"] { flex-grow: 1; padding: 8px; border-radius: 4px; border: 1px solid var(--silver-dark); background-color: var(--bg-dark); color: white; min-width: 200px;}
+        
+        .modulo-reporte { background-color: var(--bg-card); border: 1px solid var(--silver-dark); border-radius: 8px; padding: 15px; }
+        .titulo-desplegable { cursor: pointer; font-weight: bold; color: var(--accent-silver); list-style: none; display: flex; justify-content: space-between; align-items: center; outline: none; font-size: 1.1em; }
+        .titulo-desplegable::-webkit-details-marker { display: none; }
+        .contenido-reporte { margin-top: 15px; border-top: 1px dashed #333; padding-top: 15px; }
+        .lista-renovaciones { list-style: none; font-size: 0.95em; max-height: 200px; overflow-y: auto; padding-right: 5px;}
+        .lista-renovaciones li { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #333; align-items: center;}
+
+        .seccion-alertas { background-color: rgba(207, 102, 121, 0.1); border: 1px solid var(--alert-red); border-radius: 8px; padding: 15px; margin-bottom: 30px; }
+        .lista-deudores { list-style: none; margin-top: 10px; }
+        .lista-deudores li { padding: 8px 0; border-bottom: 1px solid rgba(207, 102, 121, 0.3); display: flex; justify-content: space-between; }
+
+        .grid-cuentas { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 20px; }
+        .tarjeta-cuenta { background-color: var(--bg-card); border: 1px solid var(--silver-dark); border-radius: 10px; padding: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); transition: 0.3s; }
+        .tarjeta-por-vencer { border: 2px solid var(--warning-orange); box-shadow: 0 0 12px rgba(255, 152, 0, 0.2); }
+        .tarjeta-inactiva { opacity: 0.6; border: 1px dashed var(--alert-red); background-color: #1a1a1e; }
+        .aviso-vencimiento { display: none; color: var(--warning-orange); font-size: 0.85em; font-weight: bold; margin-bottom: 10px; }
+        .tarjeta-por-vencer .aviso-vencimiento { display: block; }
+        .tarjeta-cuenta h3 { margin-bottom: 5px; word-break: break-all; }
+
+        .info-cuenta-grupo { display: flex; flex-direction: column; gap: 5px; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid #333; }
+        .campo-editable { display: flex; align-items: center; font-size: 0.85em; color: var(--silver-dark); }
+        .campo-editable label { width: 85px; }
+        .input-editable { background-color: transparent; color: var(--silver-light); border: 1px solid transparent; border-bottom: 1px dashed var(--silver-dark); padding: 2px 5px; font-size: 1em; outline: none; border-radius: 3px; flex-grow: 1; }
+        .input-editable:focus, .input-editable:hover { background-color: #2a2a30; border: 1px solid var(--accent-silver); }
+
+        .slot-cliente { background-color: #2a2a30; margin-bottom: 8px; padding: 8px 10px; border-radius: 5px; display: flex; justify-content: space-between; align-items: center; font-size: 0.85em; gap: 5px; transition: 0.2s; }
+        .slot-cliente span.nombre { flex-grow: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .acciones-cliente { display: flex; gap: 5px; }
+        .badge { padding: 3px 6px; border-radius: 4px; font-weight: bold; font-size: 0.8em; text-align: center; min-width: 65px; }
+        .badge-success { background-color: rgba(76, 175, 80, 0.2); color: var(--success-green); }
+        .badge-danger { background-color: rgba(207, 102, 121, 0.2); color: var(--alert-red); }
+        .slot-preferencial { border-left: 3px solid #ffd700; }
+        .slot-vacio { background-color: transparent; border: 1px dashed var(--silver-dark); color: var(--silver-dark); text-align: center; display: block; cursor: pointer; padding: 10px; transition: 0.2s;}
+        .slot-vacio:hover { background-color: #2a2a30; }
+        
+        .input-fecha-dinamica { width: 90px; text-align: center; color: var(--accent-silver); cursor: pointer; }
+
+        .seccion-historial { margin-top: 15px; border-top: 1px solid #333; padding-top: 10px; }
+        .btn-toggle-historial { background: none; border: none; color: var(--silver-dark); cursor: pointer; font-size: 0.85em; width: 100%; text-align: left; display: flex; justify-content: space-between; }
+        .btn-toggle-historial:hover { color: var(--silver-light); }
+        .lista-historial { display: none; list-style: none; margin-top: 10px; font-size: 0.8em; color: var(--silver-dark); }
+        .lista-historial li { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #333; }
+
+        /* Modales */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.85); justify-content: center; align-items: center; z-index: 1000; padding: 10px; }
+        .modal-content { background-color: var(--bg-card); padding: 25px; border-radius: 10px; border: 1px solid var(--silver-dark); width: 100%; max-width: 400px; max-height: 90vh; overflow-y: auto;}
+        .modal-campo { margin-bottom: 15px; display: flex; flex-direction: column; gap: 5px; }
+        .modal-campo select, .modal-campo input { padding: 8px; background-color: var(--bg-dark); color: white; border: 1px solid var(--silver-dark); border-radius: 4px; outline:none;}
+        .modal-campo input:focus { border-color: var(--accent-silver); }
+        .modal-botones { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+
+        .loader { border: 4px solid var(--bg-dark); border-top: 4px solid var(--accent-silver); border-radius: 50%; width: 20px; height: 20px; animation: spin 1s linear infinite; display: none; margin: 0 auto;}
+        .loader-gigante { border: 6px solid var(--bg-dark); border-top: 6px solid var(--accent-silver); border-radius: 50%; width: 50px; height: 50px; animation: spin 1s linear infinite; margin: 50px auto;}
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <div id="vista-login" class="vista activa">
+        <div style="display: flex; justify-content: center; align-items: center; min-height: 80vh;">
+            <div class="tarjeta-cuenta" style="width: 100%; max-width: 350px; text-align: center;">
+                <h2 style="margin-bottom: 5px;">Panel de Control</h2>
+                <p style="color: var(--silver-dark); font-size: 0.85em; margin-bottom: 25px;">Ingresa tus credenciales</p>
+                <div class="campo-form"><input type="text" id="loginUsuario" placeholder="Usuario"></div>
+                <div class="campo-form"><input type="password" id="loginClave" placeholder="Contraseña"></div>
+                <button class="btn" id="btnEntrar" style="width: 100%; margin-top: 10px;" onclick="iniciarSesion()">
+                    <span id="textoBtnEntrar">Entrar al Sistema</span>
+                    <div id="loaderLogin" class="loader"></div>
+                </button>
+                <p id="mensajeErrorLogin" style="color: var(--alert-red); margin-top: 15px; font-size: 0.9em; display: none;"></p>
+            </div>
+        </div>
+    </div>
+
+    <div id="vista-dashboard" class="vista">
+        <header>
+            <h1>Panel de Control</h1>
+            <div class="user-info">
+                <span class="rol-badge" id="badgeRol">👑 Admin</span>
+                <span id="nombreUsuarioActivo">Mauricio</span>
+                <button class="btn btn-secundario" id="btnAjustesUsuarios" onclick="alert('Módulo Admin en construcción')">⚙️ Ajustes</button>
+                <button class="btn" onclick="cerrarSesion()">Salir</button>
+            </div>
+        </header>
+
+        <div id="estadoCargandoDatos" style="text-align: center;">
+            <div class="loader-gigante"></div>
+            <p style="color: var(--silver-dark);">Leyendo base de datos...</p>
+        </div>
+
+        <div id="contenidoDashboard" style="display: none;">
+            <div class="panel-superior">
+                <div class="buscador-renovacion">
+                    <span style="font-size: 1.2em;">🔍</span>
+                    <input type="text" placeholder="Buscar cliente para renovar...">
+                    <label style="font-size: 0.85em; color: var(--silver-dark);">Renovó el:</label>
+                    <input type="text" id="fechaRenovacion" class="input-fecha-dinamica" 
+                           style="padding: 6px; border-radius: 4px; border: 1px solid var(--silver-dark); background-color: var(--bg-dark);" 
+                           data-real="" value="" placeholder="dd/mm/yy"
+                           onfocus="activarFecha(this)" onblur="desactivarFecha(this)">
+                    <button class="btn">Guardar</button>
+                </div>
+            </div>
+
+            <h2>Cuentas Matriz</h2>
+            <br>
+            <div class="grid-cuentas" id="contenedorTarjetasActivas"></div>
+
+            <br><br>
+            <details class="modulo-reporte" style="border-color: #333;" id="acordeonInactivas">
+                <summary class="titulo-desplegable" onclick="cambiarIconoAcordeon('iconoInactivas', 'acordeonInactivas')">
+                    <span style="color: var(--silver-dark);">🗑️ Cuentas Eliminadas / Inactivas</span>
+                    <span id="iconoInactivas">▼</span>
+                </summary>
+                <div class="grid-cuentas" id="contenedorTarjetasInactivas" style="margin-top: 20px;"></div>
+            </details>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="modalAgregar" style="display: none;">
+        <div class="modal-content">
+            <h3 id="tituloModalAgregar" style="color: var(--accent-silver); margin-bottom: 20px;">Agregar Cliente</h3>
+            <input type="hidden" id="addIdCuenta">
+            <input type="hidden" id="addTipoCupo">
+
+            <div class="modal-campo">
+                <label style="font-size: 0.9em; color: var(--silver-dark);">Nombre del Cliente:</label>
+                <input type="text" id="addNombre" placeholder="Ej. Luis Torres">
+            </div>
+            <div class="modal-campo">
+                <label style="font-size: 0.9em; color: var(--silver-dark);">Teléfono (Opcional):</label>
+                <input type="text" id="addTelefono" placeholder="Ej. 0414-1234567">
+            </div>
+            <div class="modal-campo">
+                <label style="font-size: 0.9em; color: var(--silver-dark);">Fecha de Corte Inicial:</label>
+                <input type="text" id="addFecha" class="input-fecha-dinamica" style="width: 100%; text-align: left; padding: 8px;"
+                       data-real="" value="" placeholder="Haz clic para seleccionar..."
+                       onfocus="activarFecha(this)" onblur="desactivarFecha(this)">
+            </div>
+
+            <p id="msgErrorAgregar" style="color: var(--alert-red); font-size: 0.85em; display: none; margin-top: 10px;"></p>
+
+            <div class="modal-botones">
+                <button class="btn btn-secundario" onclick="cerrarModalAgregar()">Cancelar</button>
+                <button class="btn" id="btnGuardarNuevo" onclick="ejecutarGuardarCliente()">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="modalMover" style="display: none;">
+        <div class="modal-content">
+            <h3 id="tituloModalMover">Mover Cliente</h3>
+            <div class="modal-campo">
+                <label>Selecciona la nueva cuenta matriz:</label>
+                <select>
+                    <option value="">-- Elegir cuenta --</option>
+                    <option value="correo2">correo.secundario02@gmail.com</option>
+                </select>
+            </div>
+            <label class="modal-checkbox">
+                <input type="checkbox" id="checkDiaExtra" checked>
+                Añadir 1 día extra por molestias
+            </label>
+            <div class="modal-botones">
+                <button class="btn btn-secundario" onclick="cerrarModalMover()">Cancelar</button>
+                <button class="btn">Confirmar Traslado</button>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        let usuarioActual = null;
+
+        // --- MANEJO DE FECHAS ---
+        function formatoAVisual(fechaYMD) {
+            if(!fechaYMD) return '';
+            let partes = fechaYMD.split('-');
+            if(partes.length !== 3) return fechaYMD;
+            let yy = partes[0].slice(-2);
+            return `${partes[2]}/${partes[1]}/${yy}`; 
+        }
+
+        function activarFecha(el) {
+            el.type = 'date';
+            el.value = el.getAttribute('data-real') || '';
+            try { el.showPicker(); } catch(e) {}
+        }
+
+        function desactivarFecha(el) {
+            el.setAttribute('data-real', el.value);
+            el.type = 'text';
+            el.value = formatoAVisual(el.getAttribute('data-real'));
+        }
+
+        // --- NAVEGACIÓN Y UTILIDADES ---
+        function cambiarVista(idVista) {
+            document.querySelectorAll('.vista').forEach(v => v.classList.remove('activa'));
+            document.getElementById(idVista).classList.add('activa');
+        }
+
+        function cambiarIconoAcordeon(idIcono, idDetalles) {
+            const detalles = document.getElementById(idDetalles);
+            const icono = document.getElementById(idIcono);
+            setTimeout(() => { icono.innerText = detalles.open ? "▲" : "▼"; }, 10);
+        }
+
+        // --- LOGIN ---
+        function iniciarSesion() {
+            let usu = document.getElementById('loginUsuario').value.trim();
+            let cla = document.getElementById('loginClave').value.trim();
+            if(!usu || !cla) return;
+
+            document.getElementById('textoBtnEntrar').style.display = 'none';
+            document.getElementById('loaderLogin').style.display = 'block';
+            document.getElementById('btnEntrar').disabled = true;
+
+            google.script.run
+                .withSuccessHandler(sesionExitosa)
+                .withFailureHandler(error => {
+                    document.getElementById('textoBtnEntrar').style.display = 'block';
+                    document.getElementById('loaderLogin').style.display = 'none';
+                    document.getElementById('btnEntrar').disabled = false;
+                    document.getElementById('mensajeErrorLogin').innerText = error.message;
+                    document.getElementById('mensajeErrorLogin').style.display = 'block';
+                })
+                .validarLogin(usu, cla);
+        }
+
+        function sesionExitosa(respuesta) {
+            usuarioActual = respuesta;
+            document.getElementById('nombreUsuarioActivo').innerText = usuarioActual.usuario;
+            cambiarVista('vista-dashboard');
+
+            google.script.run
+                .withSuccessHandler(datos => renderizarDashboard(datos.cuentas))
+                .withFailureHandler(err => alert("Error cargando BD: " + err.message))
+                .obtenerDatosSistema();
+        }
+
+        // --- RENDERIZADO DEL DASHBOARD ---
+        function renderizarDashboard(cuentas) {
+            let htmlActivas = '';
+            let htmlInactivas = '';
+            let fechaHoy = new Date();
+
+            cuentas.forEach(cuenta => {
+                let esProntaVencer = false;
+                if(cuenta.fecha_pago) {
+                    let fp = new Date(cuenta.fecha_pago + 'T00:00:00'); 
+                    let diffDias = Math.ceil((fp - fechaHoy) / (1000 * 60 * 60 * 24));
+                    if(diffDias <= 5 && diffDias >= 0) esProntaVencer = true;
+                }
+
+                let claseAlerta = esProntaVencer ? 'tarjeta-por-vencer' : '';
+                let colorVencer = esProntaVencer ? 'color: var(--warning-orange); font-weight: bold;' : '';
+
+                let htmlTarjeta = `
+                <div class="tarjeta-cuenta ${cuenta.estado !== 'Activa' ? 'tarjeta-inactiva' : claseAlerta}">
+                    ${esProntaVencer ? `<div class="aviso-vencimiento">⚠️ Pronta a vencer (Revisar pago)</div>` : ''}
+                    <h3>${cuenta.correo}</h3>
+                    <div class="info-cuenta-grupo">
+                        <div class="campo-editable"><label>Clave:</label><input type="text" class="input-editable" value="${cuenta.clave || ''}"></div>
+                        <div class="campo-editable">
+                            <label>Pago:</label>
+                            <input type="text" class="input-editable input-fecha-dinamica" style="text-align: left; ${colorVencer}"
+                                   data-real="${cuenta.fecha_pago || ''}" value="${formatoAVisual(cuenta.fecha_pago)}" 
+                                   onfocus="activarFecha(this)" onblur="desactivarFecha(this)">
+                        </div>
+                    </div>
+                `;
+
+                // --- BUCLE REGULARES ---
+                htmlTarjeta += `<h4 style="font-size: 0.8em; color: var(--silver-dark); margin-bottom: 10px;">REGULARES (${cuenta.regulares.length}/5)</h4>`;
+                for(let i=0; i<5; i++) {
+                    if(cuenta.regulares[i]) {
+                        let cli = cuenta.regulares[i];
+                        
+                        // LÓGICA DE ESTADO (Al día / Pendiente)
+                        let esPendiente = false;
+                        if(cli.fecha_corte) {
+                            let fc = new Date(cli.fecha_corte + 'T00:00:00');
+                            if (fc < fechaHoy) esPendiente = true; 
+                        }
+                        let badgeHTML = esPendiente ? '<span class="badge badge-danger">Pendiente</span>' : '<span class="badge badge-success">Al día</span>';
+
+                        htmlTarjeta += `
+                        <div class="slot-cliente">
+                            <span class="nombre" title="${cli.nombre}">${i+1}. ${cli.nombre}</span>
+                            
+                            <input type="text" class="input-editable input-fecha-dinamica" ${esPendiente ? 'style="color: var(--alert-red);"' : ''}
+                                   data-real="${cli.fecha_corte || ''}" value="${formatoAVisual(cli.fecha_corte)}" 
+                                   onfocus="activarFecha(this)" onblur="desactivarFecha(this)">
+
+                            ${badgeHTML}
+                            <div class="acciones-cliente">
+                                <button class="btn-icono btn-mover" onclick="abrirModalMover('${cli.nombre}')" title="Mover">🔄</button>
+                                <button class="btn-icono btn-eliminar" onclick="ejecutarEliminar('${cli.id_asignacion}', '${cli.nombre}')">🗑️</button>
+                            </div>
+                        </div>`;
+                    } else {
+                        if(cuenta.estado === 'Activa') htmlTarjeta += `<div class="slot-vacio" onclick="abrirModalAgregar('${cuenta.id}', 'Regular')">+ Agregar Regular</div>`;
+                    }
+                }
+
+                // --- BUCLE PREFERENCIALES ---
+                htmlTarjeta += `<h4 style="font-size: 0.8em; color: var(--silver-dark); margin: 15px 0 10px 0;">PREFERENCIALES (${cuenta.preferenciales.length}/2)</h4>`;
+                for(let i=0; i<2; i++) {
+                    if(cuenta.preferenciales[i]) {
+                        let cli = cuenta.preferenciales[i];
+                        
+                        // LÓGICA DE ESTADO (Al día / Pendiente)
+                        let esPendiente = false;
+                        if(cli.fecha_corte) {
+                            let fc = new Date(cli.fecha_corte + 'T00:00:00');
+                            if (fc < fechaHoy) esPendiente = true; 
+                        }
+                        let badgeHTML = esPendiente ? '<span class="badge badge-danger">Pendiente</span>' : '<span class="badge badge-success">Al día</span>';
+
+                        htmlTarjeta += `
+                        <div class="slot-cliente slot-preferencial">
+                            <span class="nombre">P${i+1}. ${cli.nombre}</span>
+                            
+                            <input type="text" class="input-editable input-fecha-dinamica" ${esPendiente ? 'style="color: var(--alert-red);"' : ''}
+                                   data-real="${cli.fecha_corte || ''}" value="${formatoAVisual(cli.fecha_corte)}" 
+                                   onfocus="activarFecha(this)" onblur="desactivarFecha(this)">
+
+                            ${badgeHTML}
+                            <div class="acciones-cliente">
+                                <button class="btn-icono btn-mover" onclick="abrirModalMover('${cli.nombre}')">🔄</button>
+                                <button class="btn-icono btn-eliminar" onclick="ejecutarEliminar('${cli.id_asignacion}', '${cli.nombre}')">🗑️</button>
+                            </div>
+                        </div>`;
+                    } else {
+                        if(cuenta.estado === 'Activa') htmlTarjeta += `<div class="slot-vacio" onclick="abrirModalAgregar('${cuenta.id}', 'Preferencial')">+ Agregar Preferencial</div>`;
+                    }
+                }
+
+                htmlTarjeta += `</div>`; 
+
+                if(cuenta.estado === 'Activa') htmlActivas += htmlTarjeta;
+                else htmlInactivas += htmlTarjeta;
+            });
+
+            document.getElementById('contenedorTarjetasActivas').innerHTML = htmlActivas;
+            document.getElementById('contenedorTarjetasInactivas').innerHTML = htmlInactivas;
+            document.getElementById('estadoCargandoDatos').style.display = 'none';
+            document.getElementById('contenidoDashboard').style.display = 'block';
+        }
+
+        // ==========================================
+        // MODALES Y GUARDADO
+        // ==========================================
+        function abrirModalAgregar(idCuenta, tipoCupo) {
+            document.getElementById('addNombre').value = '';
+            document.getElementById('addTelefono').value = '';
+            let campoFecha = document.getElementById('addFecha');
+            campoFecha.value = '';
+            campoFecha.setAttribute('data-real', '');
+            
+            document.getElementById('msgErrorAgregar').style.display = 'none';
+            document.getElementById('addIdCuenta').value = idCuenta;
+            document.getElementById('addTipoCupo').value = tipoCupo;
+            document.getElementById('tituloModalAgregar').innerText = `Agregar Cupo ${tipoCupo}`;
+            document.getElementById('modalAgregar').style.display = 'flex';
+        }
+
+        function cerrarModalAgregar() { document.getElementById('modalAgregar').style.display = 'none'; }
+
+        function abrirModalMover(nombreCliente) {
+            document.getElementById('tituloModalMover').innerText = 'Mover a: ' + nombreCliente;
+            document.getElementById('modalMover').style.display = 'flex';
+        }
+
+        function cerrarModalMover() { document.getElementById('modalMover').style.display = 'none'; }
+
+        function ejecutarGuardarCliente() {
+            let datos = {
+                id_cuenta: document.getElementById('addIdCuenta').value,
+                tipo_cupo: document.getElementById('addTipoCupo').value,
+                nombre: document.getElementById('addNombre').value.trim(),
+                telefono: document.getElementById('addTelefono').value.trim(),
+                fecha_corte: document.getElementById('addFecha').getAttribute('data-real')
+            };
+
+            if (!datos.nombre || !datos.fecha_corte) {
+                let err = document.getElementById('msgErrorAgregar');
+                err.innerText = "El nombre y la fecha de corte son obligatorios.";
+                err.style.display = 'block';
+                return;
+            }
+
+            let btn = document.getElementById('btnGuardarNuevo');
+            btn.innerText = "Guardando...";
+            btn.disabled = true;
+
+            google.script.run
+                .withSuccessHandler(respuesta => {
+                    cerrarModalAgregar();
+                    btn.innerText = "Guardar";
+                    btn.disabled = false;
+                    
+                    document.getElementById('estadoCargandoDatos').style.display = 'block';
+                    document.getElementById('contenidoDashboard').style.display = 'none';
+                    
+                    google.script.run
+                        .withSuccessHandler(datosActualizados => renderizarDashboard(datosActualizados.cuentas))
+                        .obtenerDatosSistema();
+                })
+                .withFailureHandler(error => {
+                    let err = document.getElementById('msgErrorAgregar');
+                    err.innerText = error.message;
+                    err.style.display = 'block';
+                    btn.innerText = "Guardar";
+                    btn.disabled = false;
+                })
+                .guardarClienteBackend(datos);
+        }
+
+        // ==========================================
+        // ELIMINAR CLIENTE
+        // ==========================================
+        function ejecutarEliminar(idAsignacion, nombreCliente) {
+            let confirmar = confirm(`¿Estás seguro de que deseas inactivar a ${nombreCliente} de este correo? Se liberará su cupo.`);
+            if (!confirmar) return;
+
+            document.getElementById('estadoCargandoDatos').style.display = 'block';
+            document.getElementById('contenidoDashboard').style.display = 'none';
+
+            google.script.run
+                .withSuccessHandler(respuesta => {
+                    google.script.run
+                        .withSuccessHandler(datosActualizados => renderizarDashboard(datosActualizados.cuentas))
+                        .obtenerDatosSistema();
+                })
+                .withFailureHandler(error => {
+                    alert("Hubo un error al eliminar: " + error.message);
+                    document.getElementById('estadoCargandoDatos').style.display = 'none';
+                    document.getElementById('contenidoDashboard').style.display = 'block';
+                })
+                .inactivarClienteBackend(idAsignacion);
+        }
+
+        function cerrarSesion() { location.reload(); }
+    </script>
+</body>
+</html>
