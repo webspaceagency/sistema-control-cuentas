@@ -41,10 +41,6 @@
         .lista-renovaciones { list-style: none; font-size: 0.95em; max-height: 200px; overflow-y: auto; padding-right: 5px;}
         .lista-renovaciones li { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #333; align-items: center;}
 
-        .seccion-alertas { background-color: rgba(207, 102, 121, 0.1); border: 1px solid var(--alert-red); border-radius: 8px; padding: 15px; margin-bottom: 30px; }
-        .lista-deudores { list-style: none; margin-top: 10px; }
-        .lista-deudores li { padding: 8px 0; border-bottom: 1px solid rgba(207, 102, 121, 0.3); display: flex; justify-content: space-between; }
-
         .grid-cuentas { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 20px; }
         .tarjeta-cuenta { background-color: var(--bg-card); border: 1px solid var(--silver-dark); border-radius: 10px; padding: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); transition: 0.3s; }
         .tarjeta-por-vencer { border: 2px solid var(--warning-orange); box-shadow: 0 0 12px rgba(255, 152, 0, 0.2); }
@@ -56,8 +52,12 @@
         .info-cuenta-grupo { display: flex; flex-direction: column; gap: 5px; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid #333; }
         .campo-editable { display: flex; align-items: center; font-size: 0.85em; color: var(--silver-dark); }
         .campo-editable label { width: 85px; }
-        .input-editable { background-color: transparent; color: var(--silver-light); border: 1px solid transparent; border-bottom: 1px dashed var(--silver-dark); padding: 2px 5px; font-size: 1em; outline: none; border-radius: 3px; flex-grow: 1; }
+        .input-editable { background-color: transparent; color: var(--silver-light); border: 1px solid transparent; border-bottom: 1px dashed var(--silver-dark); padding: 2px 5px; font-size: 1em; outline: none; border-radius: 3px; flex-grow: 1; transition: 0.3s; }
         .input-editable:focus, .input-editable:hover { background-color: #2a2a30; border: 1px solid var(--accent-silver); }
+        
+        /* Animación visual de éxito al autoguardar */
+        .guardado-ok { animation: flash-green 1s ease-out; }
+        @keyframes flash-green { 0% { background-color: var(--success-green); } 100% { background-color: transparent; } }
 
         .slot-cliente { background-color: #2a2a30; margin-bottom: 8px; padding: 8px 10px; border-radius: 5px; display: flex; justify-content: space-between; align-items: center; font-size: 0.85em; gap: 5px; transition: 0.2s; }
         .slot-cliente span.nombre { flex-grow: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -71,12 +71,6 @@
         
         .input-fecha-dinamica { width: 90px; text-align: center; color: var(--accent-silver); cursor: pointer; }
 
-        .seccion-historial { margin-top: 15px; border-top: 1px solid #333; padding-top: 10px; }
-        .btn-toggle-historial { background: none; border: none; color: var(--silver-dark); cursor: pointer; font-size: 0.85em; width: 100%; text-align: left; display: flex; justify-content: space-between; }
-        .btn-toggle-historial:hover { color: var(--silver-light); }
-        .lista-historial { display: none; list-style: none; margin-top: 10px; font-size: 0.8em; color: var(--silver-dark); }
-        .lista-historial li { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #333; }
-
         /* Modales */
         .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.85); justify-content: center; align-items: center; z-index: 1000; padding: 10px; }
         .modal-content { background-color: var(--bg-card); padding: 25px; border-radius: 10px; border: 1px solid var(--silver-dark); width: 100%; max-width: 400px; max-height: 90vh; overflow-y: auto;}
@@ -84,6 +78,7 @@
         .modal-campo select, .modal-campo input { padding: 8px; background-color: var(--bg-dark); color: white; border: 1px solid var(--silver-dark); border-radius: 4px; outline:none;}
         .modal-campo input:focus { border-color: var(--accent-silver); }
         .modal-botones { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+        .modal-checkbox { display: flex; align-items: center; gap: 10px; margin-top: 10px; cursor: pointer; font-size: 0.9em; }
 
         .loader { border: 4px solid var(--bg-dark); border-top: 4px solid var(--accent-silver); border-radius: 50%; width: 20px; height: 20px; animation: spin 1s linear infinite; display: none; margin: 0 auto;}
         .loader-gigante { border: 6px solid var(--bg-dark); border-top: 6px solid var(--accent-silver); border-radius: 50%; width: 50px; height: 50px; animation: spin 1s linear infinite; margin: 50px auto;}
@@ -113,7 +108,7 @@
             <h1>Panel de Control</h1>
             <div class="user-info">
                 <span class="rol-badge" id="badgeRol">👑 Admin</span>
-                <span id="nombreUsuarioActivo">Mauricio</span>
+                <span id="nombreUsuarioActivo">Usuario</span>
                 <button class="btn btn-secundario" id="btnAjustesUsuarios" onclick="alert('Módulo Admin en construcción')">⚙️ Ajustes</button>
                 <button class="btn" onclick="cerrarSesion()">Salir</button>
             </div>
@@ -186,20 +181,20 @@
     <div class="modal-overlay" id="modalMover" style="display: none;">
         <div class="modal-content">
             <h3 id="tituloModalMover">Mover Cliente</h3>
+            <input type="hidden" id="moverIdAsignacion">
+            
             <div class="modal-campo">
                 <label>Selecciona la nueva cuenta matriz:</label>
-                <select>
-                    <option value="">-- Elegir cuenta --</option>
-                    <option value="correo2">correo.secundario02@gmail.com</option>
-                </select>
+                <select id="moverSelectCuenta">
+                    </select>
             </div>
             <label class="modal-checkbox">
-                <input type="checkbox" id="checkDiaExtra" checked>
+                <input type="checkbox" id="moverCheckDiaExtra" checked>
                 Añadir 1 día extra por molestias
             </label>
             <div class="modal-botones">
                 <button class="btn btn-secundario" onclick="cerrarModalMover()">Cancelar</button>
-                <button class="btn">Confirmar Traslado</button>
+                <button class="btn" id="btnConfirmarMover" onclick="ejecutarMoverCliente()">Confirmar Traslado</button>
             </div>
         </div>
     </div>
@@ -207,8 +202,9 @@
 
     <script>
         let usuarioActual = null;
+        window.cuentasGlobal = []; // Guarda las cuentas en memoria para que el modal "Mover" sepa dónde hay espacio
 
-        // --- MANEJO DE FECHAS ---
+        // --- MANEJO DE FECHAS Y AUTOGUARDADO ---
         function formatoAVisual(fechaYMD) {
             if(!fechaYMD) return '';
             let partes = fechaYMD.split('-');
@@ -218,15 +214,46 @@
         }
 
         function activarFecha(el) {
+            el.setAttribute('data-old', el.getAttribute('data-real')); // Guarda la original antes de editar
             el.type = 'date';
             el.value = el.getAttribute('data-real') || '';
             try { el.showPicker(); } catch(e) {}
         }
 
         function desactivarFecha(el) {
-            el.setAttribute('data-real', el.value);
+            let valorNuevo = el.value;
+            el.setAttribute('data-real', valorNuevo);
             el.type = 'text';
-            el.value = formatoAVisual(el.getAttribute('data-real'));
+            el.value = formatoAVisual(valorNuevo);
+
+            // Si es un campo de la base de datos y cambió, ejecutamos autoguardado
+            let valorViejo = el.getAttribute('data-old');
+            let tabla = el.getAttribute('data-tabla');
+            if (tabla && valorNuevo !== valorViejo) {
+                let id = el.getAttribute('data-id');
+                let col = el.getAttribute('data-col');
+                ejecutarAutoGuardado(el, tabla, id, col, valorNuevo);
+            }
+        }
+
+        // Se ejecuta cuando escribes una clave y das Enter o haces clic fuera
+        function manejarInputTexto(el) {
+            let tabla = el.getAttribute('data-tabla');
+            let id = el.getAttribute('data-id');
+            let col = el.getAttribute('data-col');
+            let valor = el.value.trim();
+            ejecutarAutoGuardado(el, tabla, id, col, valor);
+        }
+
+        function ejecutarAutoGuardado(el, tabla, id, col, valor) {
+            google.script.run
+                .withSuccessHandler(res => {
+                    // Muestra el destello verde de éxito
+                    el.classList.add('guardado-ok');
+                    setTimeout(() => el.classList.remove('guardado-ok'), 1000);
+                })
+                .withFailureHandler(err => alert("Error guardando: " + err.message))
+                .actualizarCampoBackend({ tabla: tabla, id: id, columnaIdx: col, valor: valor });
         }
 
         // --- NAVEGACIÓN Y UTILIDADES ---
@@ -267,7 +294,12 @@
             usuarioActual = respuesta;
             document.getElementById('nombreUsuarioActivo').innerText = usuarioActual.usuario;
             cambiarVista('vista-dashboard');
+            recargarDatosDashboard();
+        }
 
+        function recargarDatosDashboard() {
+            document.getElementById('estadoCargandoDatos').style.display = 'block';
+            document.getElementById('contenidoDashboard').style.display = 'none';
             google.script.run
                 .withSuccessHandler(datos => renderizarDashboard(datos.cuentas))
                 .withFailureHandler(err => alert("Error cargando BD: " + err.message))
@@ -276,6 +308,7 @@
 
         // --- RENDERIZADO DEL DASHBOARD ---
         function renderizarDashboard(cuentas) {
+            window.cuentasGlobal = cuentas; // Guardamos para consultar en el Modal de Mover
             let htmlActivas = '';
             let htmlInactivas = '';
             let fechaHoy = new Date();
@@ -291,16 +324,22 @@
                 let claseAlerta = esProntaVencer ? 'tarjeta-por-vencer' : '';
                 let colorVencer = esProntaVencer ? 'color: var(--warning-orange); font-weight: bold;' : '';
 
+                // Agregados atributos data-tabla para el autoguardado (Clave es Columna 3, Pago es Columna 4)
                 let htmlTarjeta = `
                 <div class="tarjeta-cuenta ${cuenta.estado !== 'Activa' ? 'tarjeta-inactiva' : claseAlerta}">
                     ${esProntaVencer ? `<div class="aviso-vencimiento">⚠️ Pronta a vencer (Revisar pago)</div>` : ''}
                     <h3>${cuenta.correo}</h3>
                     <div class="info-cuenta-grupo">
-                        <div class="campo-editable"><label>Clave:</label><input type="text" class="input-editable" value="${cuenta.clave || ''}"></div>
+                        <div class="campo-editable">
+                            <label>Clave:</label>
+                            <input type="text" class="input-editable" value="${cuenta.clave || ''}" 
+                                   data-tabla="Cuentas_Matriz" data-id="${cuenta.id}" data-col="3" onchange="manejarInputTexto(this)">
+                        </div>
                         <div class="campo-editable">
                             <label>Pago:</label>
                             <input type="text" class="input-editable input-fecha-dinamica" style="text-align: left; ${colorVencer}"
                                    data-real="${cuenta.fecha_pago || ''}" value="${formatoAVisual(cuenta.fecha_pago)}" 
+                                   data-tabla="Cuentas_Matriz" data-id="${cuenta.id}" data-col="4"
                                    onfocus="activarFecha(this)" onblur="desactivarFecha(this)">
                         </div>
                     </div>
@@ -311,8 +350,6 @@
                 for(let i=0; i<5; i++) {
                     if(cuenta.regulares[i]) {
                         let cli = cuenta.regulares[i];
-                        
-                        // LÓGICA DE ESTADO (Al día / Pendiente)
                         let esPendiente = false;
                         if(cli.fecha_corte) {
                             let fc = new Date(cli.fecha_corte + 'T00:00:00');
@@ -320,17 +357,19 @@
                         }
                         let badgeHTML = esPendiente ? '<span class="badge badge-danger">Pendiente</span>' : '<span class="badge badge-success">Al día</span>';
 
+                        // Agregada función en Mover y Autoguardado en fecha
                         htmlTarjeta += `
                         <div class="slot-cliente">
                             <span class="nombre" title="${cli.nombre}">${i+1}. ${cli.nombre}</span>
                             
                             <input type="text" class="input-editable input-fecha-dinamica" ${esPendiente ? 'style="color: var(--alert-red);"' : ''}
                                    data-real="${cli.fecha_corte || ''}" value="${formatoAVisual(cli.fecha_corte)}" 
+                                   data-tabla="Asignaciones" data-id="${cli.id_asignacion}" data-col="5"
                                    onfocus="activarFecha(this)" onblur="desactivarFecha(this)">
 
                             ${badgeHTML}
                             <div class="acciones-cliente">
-                                <button class="btn-icono btn-mover" onclick="abrirModalMover('${cli.nombre}')" title="Mover">🔄</button>
+                                <button class="btn-icono btn-mover" onclick="abrirModalMover('${cli.id_asignacion}', '${cli.nombre}', '${cuenta.id}', 'Regular')" title="Mover">🔄</button>
                                 <button class="btn-icono btn-eliminar" onclick="ejecutarEliminar('${cli.id_asignacion}', '${cli.nombre}')">🗑️</button>
                             </div>
                         </div>`;
@@ -344,8 +383,6 @@
                 for(let i=0; i<2; i++) {
                     if(cuenta.preferenciales[i]) {
                         let cli = cuenta.preferenciales[i];
-                        
-                        // LÓGICA DE ESTADO (Al día / Pendiente)
                         let esPendiente = false;
                         if(cli.fecha_corte) {
                             let fc = new Date(cli.fecha_corte + 'T00:00:00');
@@ -359,11 +396,12 @@
                             
                             <input type="text" class="input-editable input-fecha-dinamica" ${esPendiente ? 'style="color: var(--alert-red);"' : ''}
                                    data-real="${cli.fecha_corte || ''}" value="${formatoAVisual(cli.fecha_corte)}" 
+                                   data-tabla="Asignaciones" data-id="${cli.id_asignacion}" data-col="5"
                                    onfocus="activarFecha(this)" onblur="desactivarFecha(this)">
 
                             ${badgeHTML}
                             <div class="acciones-cliente">
-                                <button class="btn-icono btn-mover" onclick="abrirModalMover('${cli.nombre}')">🔄</button>
+                                <button class="btn-icono btn-mover" onclick="abrirModalMover('${cli.id_asignacion}', '${cli.nombre}', '${cuenta.id}', 'Preferencial')">🔄</button>
                                 <button class="btn-icono btn-eliminar" onclick="ejecutarEliminar('${cli.id_asignacion}', '${cli.nombre}')">🗑️</button>
                             </div>
                         </div>`;
@@ -403,13 +441,6 @@
 
         function cerrarModalAgregar() { document.getElementById('modalAgregar').style.display = 'none'; }
 
-        function abrirModalMover(nombreCliente) {
-            document.getElementById('tituloModalMover').innerText = 'Mover a: ' + nombreCliente;
-            document.getElementById('modalMover').style.display = 'flex';
-        }
-
-        function cerrarModalMover() { document.getElementById('modalMover').style.display = 'none'; }
-
         function ejecutarGuardarCliente() {
             let datos = {
                 id_cuenta: document.getElementById('addIdCuenta').value,
@@ -435,13 +466,7 @@
                     cerrarModalAgregar();
                     btn.innerText = "Guardar";
                     btn.disabled = false;
-                    
-                    document.getElementById('estadoCargandoDatos').style.display = 'block';
-                    document.getElementById('contenidoDashboard').style.display = 'none';
-                    
-                    google.script.run
-                        .withSuccessHandler(datosActualizados => renderizarDashboard(datosActualizados.cuentas))
-                        .obtenerDatosSistema();
+                    recargarDatosDashboard();
                 })
                 .withFailureHandler(error => {
                     let err = document.getElementById('msgErrorAgregar');
@@ -453,9 +478,56 @@
                 .guardarClienteBackend(datos);
         }
 
-        // ==========================================
-        // ELIMINAR CLIENTE
-        // ==========================================
+        // --- MOVER CLIENTE ---
+        function abrirModalMover(idAsignacion, nombre, idCuentaActual, tipoCupo) {
+            document.getElementById('tituloModalMover').innerText = 'Mover a: ' + nombre;
+            document.getElementById('moverIdAsignacion').value = idAsignacion;
+            
+            let select = document.getElementById('moverSelectCuenta');
+            select.innerHTML = '<option value="">-- Elegir nueva cuenta --</option>';
+            
+            // Filtra solo las cuentas activas, distintas a la actual, y con cupos disponibles
+            window.cuentasGlobal.forEach(c => {
+                if (c.estado === 'Activa' && c.id !== idCuentaActual) {
+                    let espacioDisponible = tipoCupo === 'Regular' ? c.regulares.length < 5 : c.preferenciales.length < 2;
+                    if (espacioDisponible) {
+                        select.innerHTML += `<option value="${c.id}">${c.correo}</option>`;
+                    }
+                }
+            });
+
+            document.getElementById('modalMover').style.display = 'flex';
+        }
+
+        function cerrarModalMover() { document.getElementById('modalMover').style.display = 'none'; }
+
+        function ejecutarMoverCliente() {
+            let nvaCuenta = document.getElementById('moverSelectCuenta').value;
+            if(!nvaCuenta) { alert("Selecciona una cuenta de destino"); return; }
+
+            let datos = {
+                id_asignacion: document.getElementById('moverIdAsignacion').value,
+                nueva_cuenta: nvaCuenta,
+                sumar_dia: document.getElementById('moverCheckDiaExtra').checked
+            };
+
+            let btn = document.getElementById('btnConfirmarMover');
+            btn.innerText = "Trasladando..."; btn.disabled = true;
+
+            google.script.run
+                .withSuccessHandler(res => {
+                    cerrarModalMover();
+                    btn.innerText = "Confirmar Traslado"; btn.disabled = false;
+                    recargarDatosDashboard();
+                })
+                .withFailureHandler(err => {
+                    alert(err.message);
+                    btn.innerText = "Confirmar Traslado"; btn.disabled = false;
+                })
+                .moverClienteBackend(datos);
+        }
+
+        // --- ELIMINAR CLIENTE ---
         function ejecutarEliminar(idAsignacion, nombreCliente) {
             let confirmar = confirm(`¿Estás seguro de que deseas inactivar a ${nombreCliente} de este correo? Se liberará su cupo.`);
             if (!confirmar) return;
@@ -464,15 +536,10 @@
             document.getElementById('contenidoDashboard').style.display = 'none';
 
             google.script.run
-                .withSuccessHandler(respuesta => {
-                    google.script.run
-                        .withSuccessHandler(datosActualizados => renderizarDashboard(datosActualizados.cuentas))
-                        .obtenerDatosSistema();
-                })
+                .withSuccessHandler(respuesta => recargarDatosDashboard())
                 .withFailureHandler(error => {
                     alert("Hubo un error al eliminar: " + error.message);
-                    document.getElementById('estadoCargandoDatos').style.display = 'none';
-                    document.getElementById('contenidoDashboard').style.display = 'block';
+                    recargarDatosDashboard();
                 })
                 .inactivarClienteBackend(idAsignacion);
         }
